@@ -36,8 +36,11 @@ def verdict(repo, pr):
     if number is None:
         why = NO_ISSUE
     else:
-        got = issue_intake.load(GitHub(os.environ["GITHUB_TOKEN"], pause=0), repo, number)
-        why = proposal.fair_copy(number, head["ref"], fork, head["sha"], handover_run.passed(got["result"]))
+        # the run's result only: the people's lines would ask who is of the city, which this token need not do
+        got = issue_intake.load(GitHub(os.environ["GITHUB_TOKEN"], pause=0), repo, number, decisions=False)
+        # an issue that is closed is a proposal that is over: nothing on it passes
+        passed = None if got["closed"] else handover_run.passed(got["result"])
+        why = proposal.fair_copy(number, head["ref"], fork, head["sha"], passed)
     reason = "current" if why is None else "not-the-fair-copy"
     return {"reason": reason, "conclusion": "success" if why is None else "failure", "external_id": "fair-copy",
             "summary": f"{why or PASSED}\n\nResult: `{reason}`",
