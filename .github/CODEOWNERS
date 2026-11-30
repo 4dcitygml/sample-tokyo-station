@@ -1,6 +1,8 @@
-# Every change requires the maintainer's review (branch rule "Require review
-# from Code Owners"). This is enforced by GitHub itself and cannot be bypassed
-# by forged CI results or artifacts.
+# The maintainer is asked to review every change (the line at the end of this file).
+# The branch rule does not require that review: "Require review from Code Owners" is
+# off and no approving review is required. What the rule requires is the checks `analyze`
+# and `ci-report`, which GitHub runs from the base branch; a change under `.github/` stays
+# red in `ci-report` until the maintainer sets the label `tooling`.
 #
 # The personal maintainer account is the code owner; the organization itself
 # cannot be used as a code owner.

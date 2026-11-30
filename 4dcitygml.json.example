@@ -12,6 +12,7 @@
   "logo": "logo.png",
   "attribution": "<data source attribution required by the license>",
   "license": "<license id>",
-  "tools": "0804fc449e1cc517898e852878820397204c3541",
-  "min_hub": "<oldest editing-tools release this city accepts: hub-v2.0.0 or later>"
+  "tools": "fdbda6192330d5fcaf2303097877f3b82cc6897a",
+  "min_hub": "<oldest editing-tools release this city accepts: hub-v3.0.0 or later>",
+  "proposal_reviewers": 1
 }

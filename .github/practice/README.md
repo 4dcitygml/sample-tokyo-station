@@ -15,7 +15,7 @@ from the template.
 | File | Activated as | What it does |
 |---|---|---|
 | `manual-reset.yml` | `.github/workflows/manual-reset.yml` | A maintainer returns the practice data to the `baseline` branch through one pull request; the history stays |
-| `practice_reset.py` | (not activated; the workflow runs it) | Reads the data directories; after the merge, closes the open data proposals with the note from `.github/scripts/texts.py` |
+| `practice_reset.py` | (not activated; the workflow runs it) | Reads the data directories; after the merge, closes the open data pull requests; a proposal's issue gets the note from `.github/scripts/texts.py` and is closed as not planned |
 | `allowed-differences.json` | (not activated) | What a practice city may differ in from the template; read by the tools test |
 
 ## Activating it in a practice city
@@ -37,8 +37,10 @@ from the template.
    maintainer who opened the pull request cannot give its code-owner review. GitHub adds a co-author line for
    the Actions bot, which is already the author; the duplicate is harmless. The trailers
    `Change-Type: practice-reset` and `Reset-To: <commit>` must stay: the merge's push to main
-   reads them and closes the open proposals that change nothing but the data directories, with
-   a note in the city's language. Other pull requests stay open.
+   reads them and closes the open pull requests that change nothing but the data directories; the
+   issue of each proposal among them gets a note in the city's language and is closed as not
+   planned. Other pull requests stay open, and so do the proposals' issues that are not
+   published yet: a reset does nothing to them.
 
 ## What a practice city may differ in
 

@@ -13,7 +13,6 @@ import urllib.request
 from pathlib import Path
 
 import operator_explanation as contract
-from operator_explanation import bot
 
 
 def api(path, method="GET", payload=None):
@@ -61,27 +60,6 @@ def city_language(repo):
 
 def attempt(run):
     return run.get("run_attempt", 1)
-
-
-# --- comments --------------------------------------------------------------------
-
-def bot_comments(repo, number):
-    """Every comment the Actions bot left on the PR, oldest first."""
-    return [c for c in pages(f"/repos/{repo}/issues/{number}/comments") if bot(c)]
-
-
-def find_comment(comments, marker):
-    """The first comment that starts with `marker`, or None."""
-    return next((c for c in comments if str(c.get("body") or "").startswith(marker)), None)
-
-
-def upsert_comment(repo, number, body, existing):
-    """Replace one earlier bot comment with `body`, or post `body` as a new one."""
-    if existing:
-        checked(f"/repos/{repo}/issues/comments/{existing['id']}", "PATCH", {"body": body})
-    else:
-        checked(f"/repos/{repo}/issues/{number}/comments", "POST", {"body": body})
-    return bool(existing)
 
 
 # --- the ci-report check run ------------------------------------------------------
