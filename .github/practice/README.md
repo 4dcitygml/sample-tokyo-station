@@ -33,9 +33,10 @@ from the template.
 2. The run pushes `reset/<date>`; its summary links the pull request to open, with the title and
    the Summary of changes filled in. If main already holds the baseline data, nothing happens.
 3. Open the pull request from that link. Its checks start as for any pull request.
-4. When `analyze` and `ci-report` are green, merge (squash) with the ruleset's bypass: the
-   maintainer who opened the pull request cannot give its code-owner review. GitHub adds a co-author line for
-   the Actions bot, which is already the author; the duplicate is harmless. The trailers
+4. When `analyze` and `ci-report` are green, merge with "Create a merge commit" and the ruleset's
+   bypass: the maintainer who opened the pull request cannot give its code-owner review. A merge
+   commit keeps the Actions bot's commit as it is; a squash would make GitHub add a co-author line
+   for the bot to the public history. The trailers
    `Change-Type: practice-reset` and `Reset-To: <commit>` must stay: the merge's push to main
    reads them and closes the open pull requests that change nothing but the data directories; the
    issue of each proposal among them gets a note in the city's language and is closed as not
