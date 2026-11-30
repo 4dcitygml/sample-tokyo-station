@@ -1,62 +1,45 @@
 <!-- Copyright (c) 2026 4dcitygml -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Reviewer's guide
+# Guide for the city's people
 
-City staff and authorized contractors use the same CI report and GitHub Approve.
-There is no separate operator confirmation stage. The city determines who can
-review and how many approvals are needed, and can change the count over time.
+A proposal is looked at on the hub's screen. Nobody approves or merges anything on
+GitHub's pages: the OK is given on the proposal's issue, with the screen, and GitHub
+merges the published copy by itself.
 
 For the full process, read the [processing flow for city staff](processing-flow.md).
 
-## 1. What you confirm
+## 1. What you look at
 
-Read the generated change, evidence, checks, impact and recommendation. Check
-that the evidence supports the proposed change and that any exception or lifecycle
-relationship is justified. CI performs mechanical checks; it does not establish
-real-world facts or make the city's adoption decision. Do not rewrite its report.
+Open the hub, then the proposal on the city's screen. Look at what it shows: the change,
+the evidence, the result of the checks, the images and the 3D view. Check that the
+evidence supports the change. The checks are mechanical; they do not establish
+real-world facts or make the city's decision.
 
-## 2. Where and how
+## 2. Your decision
 
-Read the common report on the PR in GitHub, together with the comparison views.
-The hub shows the inspection rows and the checks of each PR and offers Approve and
-Request changes; on GitHub, use Files changed → Review changes.
-You cannot approve your own PR. One account contributes one approval, even if
-that person covers several responsibilities or approves repeatedly.
+The decision is a checklist: tick what you looked at. "Give my OK" can be pressed when
+every box that applies is ticked. If one is not, press "Hand it back": the box or boxes
+you did not reach are the reasons, and the proposer is told on the issue. You cannot
+give an OK to your own proposal, and one account gives one OK, however many
+responsibilities that person covers.
 
-The hub shows whether you already approved and whether changes were requested;
-it does not show how many approvals remain. GitHub enforces the required count.
-[Review settings](review-settings.md) explain the difference between counts and
-role-specific requirements.
+When the number of OKs the city asks (`proposal_reviewers` in `4dcitygml.json`) is
+reached, the tool publishes the proposal as a locked pull request, the city's fair
+copy, with one check. GitHub merges it by itself with a merge commit once that check is
+green. A pull request has no review screen and no approval.
 
-## 3. What the rules check
+## 3. When something needs correction
 
-`analyze` checks the data and `ci-report` verifies current machine evidence.
-GitHub enforces the configured approval count, optional Code Owners, stale-review
-and last-push requirements, unresolved conversations and other merge conditions.
-Reaching the numeric count does not by itself make a PR mergeable; the PR page on
-GitHub shows which conditions are still open.
+A proposal is not corrected: hand it back and the proposer sends it again as a new
+proposal; so too a proposal whose checks did not finish. A published proposal is not
+changed on its branch by anyone, for a commit added there is no longer the commit the
+checks judged. A change the city wants after the merge is the city's own change. Talk
+with the proposer on the proposal's issue.
 
-Approvals are ordinary GitHub records. A push may invalidate them according to
-the city's configured rules; a CI rerun alone does not automatically dismiss them.
-City-data PRs use merge commits to preserve their building commits.
+## 4. For the administrator
 
-## 4. Notifications and Draft
-
-Draft is the proposer's work-in-progress state. CI also runs on Drafts. The
-proposer marks a Draft Ready when requesting review. GitHub's review requests
-and Code Owner settings determine notifications.
-
-## 5. When something needs correction
-
-Use Request changes and explain the issue. The proposer fixes it and CI reruns.
-Review the new results and Approve if satisfactory. Requests, approvals and
-releases remain separate records. An operations contact can handle questions,
-merges and releases without being a mandatory first reviewer.
-
-## 6. For the administrator
-
-Maintain team membership and required counts as personnel and contracts change.
-Record the change date, old/new count and reason. Plan for enough eligible
-reviewers excluding each PR's author, and arrange absence coverage. Roles can be
-combined in one account; this never makes one person count twice.
+Keep enough people who may write to the repository: the proposer's own OK never counts,
+so a city whose own people propose needs at least two. Maintain team membership as
+personnel and contracts change, and record a change of `proposal_reviewers` with its date,
+old and new number and reason.

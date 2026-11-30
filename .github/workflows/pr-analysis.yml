@@ -9,8 +9,8 @@
 #
 # Security model (unchanged from the original two-workflow scheme):
 #   - runs on untrusted code from fork PRs -> permissions are contents:read
-#     only; results are uploaded as the "pr-comments" artifact and posted by
-#     pr-comment.yml (workflow_run, trusted side).
+#     only; results are uploaded as the "pr-comments" artifact and written into the
+#     ci-report check by pr-comment.yml (workflow_run, trusted side).
 #   - the tools checkout is a public, SHA-pinned repository; it is data +
 #     scripts for this job only.
 
@@ -45,6 +45,12 @@ env:
 
 jobs:
   analyze:
+    # A pull request made for a proposal (a branch `intake/...` of this repository) is the
+    # city's fair copy of what the run on the proposal's issue judged: it gets no second
+    # analysis, and its one check is `ci-report` (review-report.yml). The job is skipped, which
+    # the required check `analyze` counts as passed. The prefix is handover_pull_request.PREFIX
+    # of the tools (a tools test holds the two together).
+    if: ${{ !(github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'intake/')) }}
     # Inspect drafts so checks finish before the operator requests city approval.
     # The runner is named, not "latest": the toolchain below is built from source for this
     # Ubuntu (see the cache key), and CGAL 5.6.1 does not compile on a newer one.
@@ -110,16 +116,16 @@ jobs:
       # The Python version and the packages are the pinned tools' own lists (.python-version,
       # requirements-ci.txt): a new package version arrives with the tools pin, not with this file.
       - name: Install dependencies (the pinned tools' list)
-        run: python -m pip install --quiet -r .citygml-ci/requirements-ci.txt
+        run: |
+          # A fetch that fails for a moment is tried again, at most three times; when the tries
+          # are used up the step fails.
+          retry() { local n; for n in 1 2 3; do "$@" && return 0; sleep $((n * 10)); done; return 1; }
+          retry python -m pip install --quiet -r .citygml-ci/requirements-ci.txt
 
       - name: Run analysis driver
         id: main
         env:
           PREVIEW_BASE_URL: ${{ vars.PREVIEW_BASE_URL }}
-          # Exchange Contract v3.0.0 A5: a data PR must be classified. Set this repository
-          # variable to "true" only for the city's first release under v3.0.0 (guidance is
-          # posted as a warning instead of blocking); remove it afterwards.
-          CITYGML_CLASSIFICATION_WARN_ONLY: ${{ vars.CITYGML_CLASSIFICATION_WARN_ONLY }}
           # Lets the pin check list the tools-v tags of a private mirror (see CITYGML_TOOLS_REPO).
           CITYGML_TOOLS_TOKEN: ${{ secrets.CITYGML_TOOLS_TOKEN }}
           # The driver reads the PR as GitHub holds it once, for every gate (pull-requests: read).
@@ -136,10 +142,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Cache val3dity toolchain
+      - name: Restore val3dity toolchain
         if: steps.main.outputs.run == 'true'
         id: v3dcache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/tools/citygml-tools-2.5.0
@@ -151,18 +157,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # A fetch that fails for a moment is tried again, at most three times; when the tries
+          # are used up the step fails.
+          retry() { local n; for n in 1 2 3; do "$@" && return 0; sleep $((n * 10)); done; return 1; }
           mkdir -p ~/tools && cd ~/tools
-          curl -fsSL -o ct.zip https://github.com/citygml4j/citygml-tools/releases/download/v2.5.0/citygml-tools-2.5.0.zip
+          retry curl -fsSL -o ct.zip https://github.com/citygml4j/citygml-tools/releases/download/v2.5.0/citygml-tools-2.5.0.zip
           unzip -q ct.zip
           # Build val3dity (pinned 2.6.0) from source (dependencies identical to the official build.yml).
-          sudo apt-get update
-          sudo apt-get install -y libgmp-dev libmpfr-dev libboost-all-dev libeigen3-dev libgeos-dev
-          curl -fsSL -o cgal.tar.xz https://github.com/CGAL/cgal/releases/download/v5.6.1/CGAL-5.6.1-library.tar.xz
+          retry sudo apt-get update
+          retry sudo apt-get install -y libgmp-dev libmpfr-dev libboost-all-dev libeigen3-dev libgeos-dev
+          retry curl -fsSL -o cgal.tar.xz https://github.com/CGAL/cgal/releases/download/v5.6.1/CGAL-5.6.1-library.tar.xz
           tar -xf cgal.tar.xz
-          git clone --depth 1 --branch 2.6.0 https://github.com/tudelft3d/val3dity.git v3dsrc
+          retry git clone --depth 1 --branch 2.6.0 https://github.com/tudelft3d/val3dity.git v3dsrc
           cd v3dsrc && mkdir build && cd build
           cmake .. -DCGAL_DIR="$HOME/tools/CGAL-5.6.1" -DCMAKE_BUILD_TYPE=Release && make -j4
           cp val3dity "$HOME/tools/val3dity"
+
+      # Saved here, right after the build and before any step reads a proposer's data: the job's
+      # own end would save whatever the toolchain's programs did to these folders while they
+      # judged strangers' files, for every later run (pull requests, proposals) to restore.
+      - name: Save val3dity toolchain (cache miss only)
+        if: steps.main.outputs.run == 'true' && steps.v3dcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/tools/citygml-tools-2.5.0
+            ~/tools/val3dity
+          key: v3d-toolchain-ct250-val3dity260-ubuntu2404
 
       - name: "Topology gate (val3dity, differential, advisory)"
         if: steps.main.outputs.run == 'true'
@@ -183,7 +204,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: bash "$TOOLS_DIR/ci/inspection_summary.sh"
 
-      - name: Upload comment bodies (consumed by pr-comment.yml)
+      - name: Upload the per-check texts (consumed by pr-comment.yml)
         if: always()
         # Report delivery is part of the contract; missing artifacts fail closed.
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

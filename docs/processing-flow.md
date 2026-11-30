@@ -1,114 +1,109 @@
 <!-- Copyright (c) 2026 4dcitygml -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Processing flow for city staff: from proposal to approval and the official release
+# Processing flow for city staff: from proposal to the official release
 
-**Approvers read the shared CI report and the comparison views, and record their decision with
-GitHub's Approve.** Contractors, city staff and their superiors use the same mechanism. There is
-no operator-only confirmation button and no fixed two-stage approval procedure.
+**The city's people look at a proposal on the hub's screen, with the shared CI report and the
+comparison views, and give their OK or hand it back there.** Contractors, city staff and their
+superiors use the same mechanism. There is no operator-only confirmation button, no approval on
+GitHub's pages and no fixed two-stage procedure.
 
-On every submission and update, CI generates the data checks, the requests for fixes, and a
-report with change / evidence / checks / impact / recommendation. Nobody has to take over a
-check or rewrite the report by hand.
+A proposal is checked once, on its issue, by the pinned tools; the pull request the city opens
+for it is the fair copy of what was settled there and has one check. A pull request the city opens
+by hand (a reset, a template update, a bulk update) is analysed: CI generates the data checks,
+what has to be put right, and a report with change / evidence / checks / impact / recommendation,
+and writes them into the pull request's `ci-report` check, not into comments. Nobody has to take
+over a check or rewrite the report by hand.
 
-> The city requires hub-v2.0.0 or newer (`min_hub` in `4dcitygml.json`); an older hub can view
-> the city but cannot send proposals. The hub shows the `ci-report` check and the inspection rows
-> of the shared report; the report text is read on the pull request in GitHub.
+> The city requires hub-v3.0.0 or newer (`min_hub` in `4dcitygml.json`), which sends a proposal as
+> an issue; an older hub can view the city but cannot send proposals. The report of a pull request the
+> city opened by hand is read in its `ci-report` check on GitHub (Checks tab).
 
 ## 1. Who decides what
 
 | Role | Responsibility |
 |---|---|
-| Proposer | Submits the change and its evidence. Cannot approve their own PR |
+| Proposer | Sends the change and its evidence as a proposal (an issue) and talks with the city there. Their own OK never counts, and they cannot change a published proposal |
+| The city's people | Those who may write to the repository. They look at a proposal on the hub's screen and give their OK or hand it back; with the number of OKs the city asks (`proposal_reviewers`) the tool publishes it as a pull request. The proposer's own OK never counts, so a city whose own people propose needs at least two |
 | CI | Runs the machine checks and generates the shared report |
-| Approver (reviewer) | Reads the shared report and the comparison views and decides whether the change may be adopted. Contractors, city staff and others take part |
-| Repository administrator | Manages permissions, the required approval count and the protection settings |
-| Operator | Maintains the tools, answers questions, merges, releases. May also be an approver |
+| Repository administrator | Manages permissions, `proposal_reviewers` and the protection settings |
+| Operator | Maintains the tools, answers questions, prepares releases and the city's own pull requests. May also be one of the city's people |
 
-One account may both operate and approve. One account counts as one approval. Machines do not
+One account may both operate and give OKs. One account counts as one OK. Machines do not
 guarantee that the evidence is sufficient or that the data matches the real building; people
 judge that.
 
 ## 2. Before operation starts: agreement, setup, handover
 
 Decide the target data, the source, the terms of use, the name under which it is published, the
-contact point, the approvers, the required count and the handover conditions. Record the initial
-data and its provenance, and set up required pull requests, required approvals, required CI
-checks and so on.
+contact point, the city's people, the number of OKs a proposal needs and the handover
+conditions. Record the initial data and its provenance, and set up the settings of README
+step 10: required pull requests, required CI checks, auto-merge and so on.
 
-At setup, check not only the normal path but also that a failed check, a missing or stale report
-and too few approvals block the merge. Use different people as proposer and approver for the first
-test, and do not take invalid test data in.
+At setup, check not only the normal path but also that a failed check or a missing report blocks
+the merge. Use different people as proposer and as the one who gives the OK for the first test,
+and do not take invalid test data in.
 
 ## 3. Everyday flow: from submission to merge
 
 ```mermaid
 flowchart TD
-    A[Proposer: submits the change and evidence as a PR] --> B[CI: data checks, shared report]
-    B --> C[Approvers: read the same report and Approve]
-    C --> D[GitHub: checks the current required count, CI and other conditions]
-    D --> E[Person in charge of merging: merges]
+    P[Proposer: sends the change and evidence as an issue] --> Q[CI on the issue: the checks. City's people: the OKs the city asks, on the hub's screen]
+    Q --> A[The tool publishes it as a locked PR from intake/...]
+    A --> B[CI: one check, the head is the commit the issue's run passed]
+    B --> D[GitHub: checks the required checks and other conditions]
+    D --> E[GitHub merges it by itself]
     E --> F[History and viewing pages are updated]
     F --> G[Release conditions checked, a stable release created]
     G --> H[City: decides whether to adopt it as the official release]
 ```
 
-When a check fails, CI lists what to fix; once the proposer fixes it, re-inspection and report
-generation run again. When a person finds a problem, they record Request changes with the reason.
+When a check fails on a proposal's issue, the proposal is closed there and the proposer sends a new
+one; so too when its checks did not finish or the city handed it back. Nothing is run again on
+request. A published proposal is not corrected: a commit added to its branch is no longer the commit
+the checks judged, and its check turns red; a proposal that needs a change is closed on its issue
+and proposed again, and a change the city wants after the merge is the city's own change. The
+city talks with the proposer on the proposal's issue; the pull request's conversation is locked to
+the city's people ([operator handbook](operator-handbook.md), section 11). On a pull request the
+city opened by hand, a failed check is put right with a commit on its branch, and the checks and
+the report run again by themselves; it is held by its checks alone.
 
-Two steps need a maintainer before a PR can move on: a first-time contributor's checks start only
-after a maintainer allows them (in the hub, the first-time acceptance), and a PR that changes
-`.github/` needs the maintainer's `tooling` label after the change was read. See the
-[operator handbook](operator-handbook.md), section 6.7, for the second.
+A PR that changes `.github/` needs the maintainer's `tooling` label after the change was read
+before it can move on ([operator handbook](operator-handbook.md), section 6.7).
 
-Draft marks that the proposer is still working. CI runs on drafts too. When the work is ready, the
-proposer marks it Ready. The editing tools create ordinary pull requests. There is no automatic
+Draft marks that work on a pull request is still going on. CI runs on drafts too. When the work is
+ready, its author marks it Ready. The intake opens ordinary pull requests. There is no automatic
 Draft / Ready switching based on the report.
 
-## 4. Approval count
+## 4. The number of OKs
 
-**The city can change the required approval count at any time to match its organisation.** An
-administrator with the permission changes it and records the date, the count before and after,
-and the reason. Pull requests under review are handled with the current setting.
+**The city can change the number of OKs a proposal needs at any time to match its organisation.**
+It is `proposal_reviewers` in `4dcitygml.json` (the example asks 1). An administrator with the
+permission changes it and records the date, the number before and after, and the reason.
 
-The required count is based on the number of people who will take part in approving at that time,
-not counting the PR's author. Every account with approval rights need not be treated as a
-participant in every approval. Review the assignment and the count when someone is away or a
-contract changes.
+The proposer's own OK never counts. Review the number when someone is away or a contract changes.
+The ruleset itself asks no approving review and no Code Owner review.
 
-The hub does not read the required count and does not show how many approvals remain; it shows
-each reviewer whether they approved and whether changes were requested. GitHub enforces the
-count. "2 required" alone does not guarantee "one staff member and one superior". If a specific
-team's approval is required, the city sets that separately, for example through Code Owners.
-
-## 5. CI, approval records and the merge
+## 5. CI and the merge
 
 | Condition | What it checks |
 |---|---|
-| `analyze` | Machine checks of data format, scope, references, geometry and so on. In operation, `CITYGML_STRICT_GATE=1` is required. Advisory rows (plausibility, minimal diff, topology, 3D view) are shown as warnings and do not block; approvers read them and judge |
-| `ci-report` | Green: a report exists for the current proposal and the latest analysis, and it passes. Red, with the reason in the check's title: a fix is needed, a system failure, a workflow change waiting for the maintainer's review, or the report is not current yet |
-| GitHub's approval rules | The current required count, approval permissions, and conditions such as Code Owners, the latest push and approval expiry |
+| `analyze` | Machine checks of data format, scope, references, geometry and so on. In operation, `CITYGML_STRICT_GATE=1` is required. Advisory rows (plausibility, minimal diff, topology, 3D view) are shown as warnings and do not block; the city's people read them and judge. For a proposal's pull request it is skipped, which a required check counts as passed |
+| `ci-report` | Green: for a proposal's pull request, its head is the commit the issue's run judged and passed; for a pull request the city opened by hand, a report exists for the latest analysis and it passes. Red, with the reason in the check's title: a fix is needed, a system failure, a workflow change waiting for the maintainer's review, or the report is not current yet |
 
-GitHub does not count duplicate approvals by the same person, withdrawn approvals, or reviews by
-accounts whose approvals do not count.
+GitHub also checks resolved conversations and other conditions the city has set; the pull request
+page shows which are still open. When they are met, GitHub merges a proposal's pull request by
+itself. Automatic processing is asynchronous, so check the latest results.
 
-**Reaching the required count does not mean the PR can be merged.** GitHub also checks CI,
-requested changes, resolved conversations, specific teams and other conditions; the PR page
-shows which are still open.
+## 6. After the merge: history, stable release, official release
 
-An update of the proposal regenerates the CI report. Whether people's approvals expire follows
-GitHub's settings; approvals are never withdrawn only because CI ran again. Automatic processing
-is asynchronous, so check the latest results.
-
-## 6. After approval: history, stable release, official release
-
-**Approval, merge, the stable release and the city's adoption of an official release are separate
+**The OK, the merge, the stable release and the city's adoption of an official release are separate
 stages.**
 
 | Stage | What changes | What to check |
 |---|---|---|
-| Approval | The staff's adoption decision is recorded on the PR | The data is not taken in yet |
-| Merge | The change enters `main` and stays in the per-building history | The required checks and valid approvals are complete |
+| OK | The city's people's decision is recorded on the proposal's issue; the number the city asks publishes it | The data is not taken in yet |
+| Merge | GitHub merges the pull request by itself; the change enters `main` and stays in the per-building history | The required checks are complete |
 | Viewing and history update | The merge starts the update of the history index and the viewing pages | The operator checks that it succeeded; it does not necessarily finish with the merge |
 | Stable release (Release) | The data of a chosen commit is released as a version for users | The operator checks the scope, sources, open items, check results and that the release matches the commit |
 | Adoption as the official release | The city adopts that output as its official release | Record the adopted version, the date and where it was published |
@@ -130,17 +125,16 @@ reason recorded.
 ## 7. Continued operation and handover
 
 The hub distinguishes waiting for the proposer's fix, automatic processing, processing failure,
-waiting for the latest version to be merged in, a first-time contributor whose checks run once a
-maintainer allows them, and waiting for review. The operator decides the next step for what
-has been stuck for long. When the city's approver is away, the work passes to another designated
-approver. A successful check never replaces a missing approver.
+waiting for the latest version to be merged in, and waiting for the city's OK. The operator decides the next step for what
+has been stuck for long. When one of the city's people is away, the work passes to another. A successful check never
+replaces the city's OK.
 
 The city's administrator updates team membership and permissions when people change posts or a
-contract ends. When the contractor changes, the city still decides the approvers and the required
-count, and every approver still reads the same report.
+contract ends. When the contractor changes, the city still decides who gives the OK and how many,
+and everyone still reads the same report.
 
 For the detailed contract, see [PR operations](pr-operations.md); for the staff's actions, the
-[approver guide](approver-guide.md); for checking the automatic report, merging and releasing, the
+[guide for the city's people](approver-guide.md); for checking the automatic report, the city's own pull requests and releasing, the
 [operator handbook](operator-handbook.md).
 
 ## Proposals for rebuilds, splits and merges
@@ -153,11 +147,11 @@ The proposer puts the event ID, kind, old / new IDs, reason, date the evidence w
 evidence into one event record. CI checks the record's hash, the classification into
 added / deleted / changed, that it matches the actual change, changes to buildings outside the
 event, duplicate IDs, and mixed records or commits. The confirmation date is separate from the
-approval date.
+date of the city's OK.
 
 The automatic report also carries the old-to-new mapping and the evidence. CI guarantees that the
 record and the data are consistent. Whether this is really one rebuild, split or merge, and whether
-the evidence is sufficient, the staff judge from the same report and the comparison views. A
+the evidence is sufficient, the city's people judge from the same report and the comparison views. A
 mapping without clear evidence is not settled by the number of IDs alone.
 
 CI runs these checks with the tools release the city pins. The editing tools have no input for

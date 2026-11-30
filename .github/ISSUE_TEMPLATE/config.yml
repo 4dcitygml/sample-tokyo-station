@@ -1,0 +1,11 @@
+# Copyright (c) 2026 4dcitygml
+# SPDX-License-Identifier: Apache-2.0
+# The two places a visitor is sent to from the new-issue page. Blank issues stay as they are:
+# they are not switched off here (the issue template "Message to the city" is the one in words).
+contact_links:
+  - name: Privacy, removal and other requests to the city
+    url: https://github.com/4dcitygml/.github/blob/main/SUPPORT.md
+    about: How to reach the city and the organisation for what does not belong on a public issue, such as a request to take data out.
+  - name: A fault in the editing tools
+    url: https://github.com/4dcitygml/tools/issues
+    about: The editing tools are developed in their own repository; report a fault there.

@@ -1,20 +1,21 @@
 # Copyright (c) 2026 4dcitygml
 # SPDX-License-Identifier: Apache-2.0
 #
-# CityGML PR comment posting workflow (the "posting" side of the two-workflow scheme).
+# CityGML PR report workflow (the "posting" side of the two-workflow scheme).
 # It fetches the artifact uploaded by pr-analysis.yml (analysis, untrusted, read-only) in the
-# trusted workflow_run context (base repo, pull-requests:write) and upserts the comments it
-# carries. This enables comment posting even for fork PRs (the standard pattern to work
-# around the 403 constraint that the pull_request GITHUB_TOKEN is read-only on forks and
-# cannot comment). The logic lives in .github/scripts/post_comments.py and
-# .github/scripts/publish_review_report.py, read from the default branch.
+# trusted workflow_run context (base repo) and writes the report it carries into the pull
+# request's `ci-report` check: the summary, the rows and the run's per-check texts. It writes
+# no comment: the conversation of a pull request the city opened by hand is locked like every
+# other, and the bot cannot write there (HTTP 403). The logic lives in
+# .github/scripts/post_comments.py, publish_review_report.py and check_review_report.py, read
+# from the default branch.
 #
 # Security:
 #   - PR code is neither checked out nor executed. Artifact Markdown and structured JSON are treated only as data.
 #   - The PR number carried by the artifact is accepted only after its head SHA and
 #     head repository match the analysis run and the current GitHub API record.
-#   - Artifact filenames, sizes, and comment markers are fixed in post_comments.py; untrusted
-#     artifact data cannot select another bot comment to overwrite.
+#   - Artifact filenames and sizes are fixed in post_comments.py; untrusted artifact
+#     data cannot select what is written or where.
 #
 # Note: workflow_run only fires for workflow definitions on the default branch (place this on main of the public repo).
 
@@ -33,10 +34,10 @@ on:
         type: string
 
 permissions:
-  contents: read
-  actions: write        # re-runs an analysis whose inspection describes an older PR state
-  pull-requests: write
-  checks: write
+  contents: read          # the scripts, from the default branch
+  pull-requests: read     # the pull request as GitHub holds it, and its files; nothing is written to one
+  checks: write           # the ci-report check: the report and the run's per-check texts
+  actions: read           # the analysis run's artifact (another run's: download-artifact asks for this)
 
 concurrency:
   # One queue per analysed head (a manual run: per requested run). GitHub keeps one pending
@@ -50,7 +51,8 @@ jobs:
     # Only runs triggered by PRs (ignore push etc.), and only those that ran to the end:
     # a cancelled analysis (superseded by a newer run, or stopped by a person) has no result to publish.
     # CITYGML_CI set to `off` skips automatic runs (city-template docs/operator-handbook.md 6.8).
-    if: ${{ github.event_name == 'workflow_dispatch' || (vars.CITYGML_CI != 'off' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled') }}
+    # A pull request made for a proposal is not analysed (pr-analysis.yml): nothing to post.
+    if: ${{ github.event_name == 'workflow_dispatch' || (vars.CITYGML_CI != 'off' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped' && !(github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'intake/'))) }}
     runs-on: ubuntu-latest
     env:
       ANALYSIS_RUN: ${{ github.event.workflow_run.id || inputs.analysis_run_id }}
@@ -72,7 +74,7 @@ jobs:
           run-id: ${{ env.ANALYSIS_RUN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Post the detail comments and the versioned machine report
+      - name: Write the report into the ci-report check
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python .github/scripts/post_comments.py

@@ -1,13 +1,14 @@
 # Copyright (c) 2026 4dcitygml
 # SPDX-License-Identifier: Apache-2.0
-"""Trusted posting side of the two-workflow scheme: the detail comments, then the report.
+"""Trusted posting side of the two-workflow scheme: the report of a pull request the city
+opened by hand, written into its ci-report check run and nowhere else.
 
-Runs on the default branch with pull-requests:write after pr-analysis.yml (untrusted,
-read-only) uploaded its artifact. The artifact is data: Markdown and JSON are read, never
-executed, and every name, size and comment marker is fixed here, so untrusted artifact
-data cannot select another bot comment to overwrite.
+Runs on the default branch after pr-analysis.yml (untrusted, read-only) uploaded its artifact.
+The artifact is data: Markdown and JSON are read, never executed, and every name and size is
+fixed here. Nothing is written to the pull request's conversation (it is locked for the city's
+own pull requests too, and the bot cannot write there): the report, the rows and the run's
+per-check texts are the check's output.
 """
-import json
 import os
 import sys
 from pathlib import Path
@@ -15,34 +16,19 @@ from pathlib import Path
 import check_review_report
 import github_api as gh
 import publish_review_report
-from operator_explanation import currency
+import texts
+from operator_explanation import currency, details_room, join_details
 
 OUT = Path("out")
 ANALYSIS_WORKFLOW = ".github/workflows/pr-analysis.yml"
-# Artifact file -> the fixed marker its comment starts with. Files not listed here are
-# dropped with a warning: a newer analysis workflow (from a PR branch) may upload files
-# this trusted side (from main) does not know yet, and a CI change must land trusted
-# side first without a red run in between (operator handbook 6.7).
-MARKERS = {
-    "commit-scope.md": "<!-- citygml-commit-scope -->",
-    "preview.md": "<!-- cesium-building-preview -->",
-    "summary.md": "<!-- citygml-change-summary -->",
-    "lint.md": "<!-- citygml-reviewability-lint -->",
-    "citygml_lint.md": "<!-- citygml-quality-lint -->",
-    "plausibility_lint.md": "<!-- plausibility-lint -->",
-    "val3dity.md": "<!-- val3dity-topology-gate -->",
-    "metadata.md": "<!-- citygml-metadata -->",
-    "reproduction.md": "<!-- citygml-bulk-reproduction -->",
-    "commit.md": "<!-- citygml-suggested-commit -->",
-    # The list of all checks and the auto-resubmission state (active/resolved) also update the same comments.
-    "inspection.md": "<!-- citygml-automatic-inspection -->",
-    "resubmission.md": "<!-- citygml-auto-resubmission -->",
-}
+# The per-check texts of the analysis, in the order the check shows them. Files not listed here
+# are dropped with a warning: a newer analysis workflow (from a PR branch) may upload files this
+# trusted side (from main) does not know yet, and a CI change must land trusted side first
+# without a red run in between (operator handbook 6.7).
+DETAIL_FILES = ("inspection.md", "resubmission.md", "commit-scope.md", "summary.md", "lint.md", "citygml_lint.md",
+                "plausibility_lint.md", "val3dity.md", "reproduction.md", "commit.md", "preview.md")
 DATA_FILES = ("inspection.json", "pr.txt")      # read by this side and by the report publisher
 ARTIFACT_LIMIT = 4194304                        # bytes; larger files are never posted
-COMMENT_LIMIT = 60000                           # bytes; GitHub rejects bodies over 65,536 characters
-TRUNCATED = ("\n<sub>⚠️ Truncated to fit the GitHub comment size limit; "
-             "the full report is in the pr-comments artifact of the analysis run (kept for 3 days).</sub>\n")
 
 
 def fail(message):
@@ -81,58 +67,28 @@ def matching_pr(repo, number, run):
     return pr
 
 
-def truncated(data):
-    """The leading part of an oversize Markdown body: whole lines only, a dangling code
-    fence closed, and a pointer at the full report in the artifact."""
-    lines = data[:COMMENT_LIMIT].split(b"\n")
-    if data[:COMMENT_LIMIT].endswith(b"\n"):
-        lines.pop()                      # the split left an empty tail after the final newline
-    kept = b"".join(line + b"\n" for line in lines[:-1])
-    if sum(line.startswith(b"```") for line in kept.split(b"\n")) % 2:
-        kept += b"```\n"
-    return kept + TRUNCATED.encode()
-
-
 def accepted_files():
-    """Artifact files this side knows, sized and truncated for posting; the rest removed."""
+    """Artifact files this side knows, sized; the rest removed."""
     if any(p.is_symlink() for p in OUT.rglob("*")):
         fail("Symlinks are not accepted in the analysis artifact.")
     files = {}
     for path in sorted(p for p in OUT.rglob("*") if p.is_file()):
         name = path.relative_to(OUT).as_posix()
-        if name not in MARKERS and name not in DATA_FILES:
+        if name not in DETAIL_FILES and name not in DATA_FILES:
             print(f"::warning::Ignoring an artifact file this poster does not know: {path}")
             path.unlink()
             continue
         size = path.stat().st_size
         if size == 0:
-            # An empty body is no comment (an analyzer step that could not write its report);
-            # skip it so the other comments and the report are still published.
+            # An empty text carries nothing (an analyzer step that could not write its report);
+            # skip it so the other texts and the report are still published.
             print(f"::warning::Skipping an empty artifact file: {path}")
             path.unlink()
             continue
         if size > ARTIFACT_LIMIT:
             fail(f"Artifact file is too large to post safely: {path}")
-        if name in MARKERS and size > COMMENT_LIMIT:
-            # Bulk PRs (source baselines, annual source updates) legitimately produce long
-            # reports; keep the leading part and point at the artifact instead of failing.
-            path.write_bytes(truncated(path.read_bytes()))
-            print(f"truncated for posting: {path} ({size} bytes)")
         files[name] = path
     return files
-
-
-def post(repo, number, files, comments):
-    """Upsert each comment independently by its fixed marker (mutually non-destructive)."""
-    for name, marker in MARKERS.items():
-        if name not in files:
-            continue
-        body = files[name].read_bytes().decode(errors="replace")
-        if body.split("\n", 1)[0] != marker:
-            fail(f"Unexpected comment marker in {files[name]}")
-        existing = gh.find_comment(comments, marker)
-        updated = gh.upsert_comment(repo, number, body, existing)
-        print(f"updated: {files[name]} (comment {existing['id']})" if updated else f"created: {files[name]}")
 
 
 def run():
@@ -141,31 +97,27 @@ def run():
     number = pr_number()
     pr = matching_pr(repo, number, analysis)
     files = accepted_files()
-    inspection = json.loads((OUT / "inspection.json").read_text())
+    inspection = publish_review_report.read_json(OUT / "inspection.json")
     # The one judgement of the contract (A10): is this run's inspection the current report of
     # the PR as GitHub holds it now?
     pr, reason = currency(gh.api, repo, pr, {"context": inspection.get("context") or {"head": None},
                                              "runId": analysis["id"], "runAttempt": gh.attempt(analysis)})
-    if reason == "report-stale":
-        # The event an analysis reads can carry an older PR than GitHub holds by the time it
-        # is posted (a PR reopened after main moved gets a new base). Run the analysis once
-        # more; a second stale result fails as before.
-        if gh.attempt(analysis) == 1:
-            gh.checked(f"/repos/{repo}/actions/runs/{analysis['id']}/rerun", "POST")
-            print("The inspection describes an older state of the PR; the analysis runs again.")
-            return
-        fail("Inspection context is stale")
     if reason != "current":
-        # report-pending: a newer analysis of the same head supersedes this one; posting would
-        # overwrite its comments with older results. duplicate-head: checks attach to commits,
+        # report-stale: the inspection describes an older state of the PR than GitHub holds now (a PR reopened
+        # after main moved); nothing is run again, the check says so and the next push is analysed.
+        # report-pending: a newer analysis of the same head supersedes this one; writing would
+        # replace its results with older ones. duplicate-head: checks attach to commits,
         # not PRs, so nothing is posted. head-changed: the PR moved on.
         fail({"report-pending": "Superseded run",
-              "duplicate-head": "Multiple open PRs share this head; checks cannot distinguish them"}.get(reason, reason))
-    comments = gh.bot_comments(repo, number)
-    post(repo, number, files, comments)
-    report = publish_review_report.publish(repo, pr, analysis, comments)
-    # The PR's ci-report judges the report just published (the same check as review-report.yml).
-    if not check_review_report.verify(repo, pr, report):
+              "duplicate-head": "Multiple open PRs share this head; checks cannot distinguish them",
+              "report-stale": "Inspection context is stale"}.get(reason, reason))
+    report = publish_review_report.publish(repo, pr, analysis)
+    # Each text is cut to its share of what the summary has room for; the full ones stay in the
+    # run's artifact.
+    parts = [files[name].read_text(errors="replace") for name in DETAIL_FILES if name in files]
+    details = join_details(parts, details_room(report), texts.language(inspection.get("lang"))["limited"])
+    # The PR's ci-report judges the report just built (the same check as review-report.yml).
+    if not check_review_report.verify(repo, pr, report, details):
         fail("Report verification unavailable")
 
 

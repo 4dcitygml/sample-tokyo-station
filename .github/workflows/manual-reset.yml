@@ -13,9 +13,10 @@
 # data blob ids against the Reset-To commit (Change-Type: practice-reset), so the reset
 # can neither smuggle nor miss a change.
 #
-# The merge's push to main starts the second job: it closes the open proposals that
-# change nothing but the data directories, with a note in the city's language
-# (texts.py); other pull requests stay open.
+# The merge's push to main starts the second job: it closes the open pull requests that
+# change nothing but the data directories; for a pull request made for a proposal it writes
+# a note in the city's language (texts.py) on the proposal's issue and closes the issue as not
+# planned; other pull requests stay open.
 #
 # Practice cities only: this file lives in the template's .github/practice/ folder and
 # is copied into .github/workflows/ by a practice city (.github/practice/README.md).
@@ -120,14 +121,14 @@ jobs:
 
           This pull request returns the city's data directories to their baseline, commit \`${BASELINE}\` (branch \`baseline\`), and changes nothing outside them. History is kept: the previous state of main (\`${MAIN}\`) stays in the log, nothing is rewritten and main is never force-pushed.
 
-          The commit carries \`Change-Type: practice-reset\` and \`Reset-To: ${BASELINE}\`; the analysis verifies that the data directories are exactly those of the baseline commit and that nothing else changed. When it is merged, the open proposals that change nothing but the data directories are closed with a note.
+          The commit carries \`Change-Type: practice-reset\` and \`Reset-To: ${BASELINE}\`; the analysis verifies that the data directories are exactly those of the baseline commit and that nothing else changed. When it is merged, the open pull requests that change nothing but the data directories are closed, and the issues of the proposals among them get a note.
           BODY
           LINK="$(python3 -c 'import sys, urllib.parse as u; print(sys.argv[1] + "?" + u.urlencode({"quick_pull": 1, "title": sys.argv[2], "body": open(sys.argv[3]).read().strip()}))' \
             "https://github.com/${REPO}/compare/main...${BRANCH}" "$TITLE" "$RUNNER_TEMP/reset-body.md")"
           {
             echo "## Practice reset: open the pull request"
             echo
-            echo "[Open the reset pull request](${LINK}) (\`${BRANCH}\` into main), then merge it when \`analyze\` and \`ci-report\` are green. The merge closes the open data proposals."
+            echo "[Open the reset pull request](${LINK}) (\`${BRANCH}\` into main), then merge it when \`analyze\` and \`ci-report\` are green. The merge closes the open data pull requests."
           } >> "$GITHUB_STEP_SUMMARY"
 
   close-proposals:
@@ -139,12 +140,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: write   # close the pull requests
+      issues: write          # a proposal's issue: the note, and closed as not planned
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Close open data proposals with a note
+      - name: Close open data pull requests, and note their proposals' issues
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/practice/practice_reset.py close

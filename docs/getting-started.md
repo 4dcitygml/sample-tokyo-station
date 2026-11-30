@@ -5,14 +5,14 @@
 
 This guide walks through the practice flow end to end: getting this repository onto
 your computer, starting the shared editing tools, connecting them to your GitHub
-account, and sending your first change proposal (a pull request). It takes about
+account, and sending your first change proposal (an issue that carries your change). It takes about
 15 minutes the first time. Nothing here changes the city data directly: every edit
-becomes a proposal that is checked automatically and approved by the city's
-maintainers.
+becomes a proposal that is checked automatically and looked at by the city's
+people.
 
-After you send: the automated checks run within minutes and post their report, and
-the city's maintainers approve — you only need to act if someone asks
-you to change something. For the rules that proposals must follow, see the [PR operations guide](pr-operations.md)
+After you send: the automated checks run on your proposal's issue and the city's people look at it there; you
+only need to act if someone asks you something on the issue, or if it is handed back,
+when you send it again as a new proposal. For the rules that proposals must follow, see the [PR operations guide](pr-operations.md)
 and the [source recording rules](provenance-rules.md). For what may be contributed,
 see the [data contribution policy](data-contribution-policy.md).
 
@@ -68,22 +68,21 @@ prefer to work with Git and GitHub directly, or want to build your own tool, rea
 after the walkthrough. The rules that proposals must satisfy are the same in every
 case.
 
-## 4. Initial setup in the hub (three steps)
+## 4. Initial setup in the hub (two steps)
 
-The hub shows a three-step setup screen until your working copy exists.
+The hub shows a two-step setup screen until your working copy exists.
 
 1. **Connect.** The screen states exactly what you authorize: the `public_repo`
-   permission, which lets the tools create a copy of public repositories and open pull
-   requests on your behalf. Click *Copy the number and open GitHub*, paste the number on
+   permission, which the tools use only to send your proposals to the city and to
+   follow them. Click *Copy the number and open GitHub*, paste the number on
    the GitHub page that opens, and confirm. Signing in leaves no public trace; the
    authorization is listed only in your own GitHub settings, where you can revoke it at
    any time.
-2. **Create a copy.** The hub forks this repository into your GitHub account. From this
-   point the copy is public under your name, like any fork on GitHub.
-3. **Import.** The hub clones your copy to `~/Documents/CityGML Data/` (a numbered
-   folder is used if that already exists). Large cities take a few minutes.
+2. **Import.** The hub clones this repository to `~/Documents/CityGML Data/` (a numbered
+   folder is used if that already exists). Large cities take a few minutes. No fork is
+   made: nothing is created under your GitHub account.
 
-Click *Start* when the third step is done. If a step fails, the button changes to a
+Click *Start* when the second step is done. If a step fails, the button changes to a
 retry; the most common cause is a network interruption.
 
 ## 5. The hub screen
@@ -94,7 +93,7 @@ After setup the hub lists the tools and your proposals:
   proposal.
 - **Texture Editor**: replace or add facade textures (only where the city has them).
 - **Your contributions**: the proposals (and issues) you sent, with the result of the
-  automated checks and the reviewer's status.
+  automated checks.
 
 Each tool opens in a new browser tab on its own local port. The hub also shows where
 your working copy is.
@@ -109,17 +108,19 @@ In the Attribute Editor:
 4. When you confirm a value, a source field opens in the same row: choose the document
    you checked. A proposal cannot be sent while any changed attribute has no source.
 5. Choose *Send your changes*, add a note or a URL if useful, and let the
-   pre-submission check run (one target building, valid XML, only building data
-   changed, sources recorded).
-6. The proposal is created on this repository with a generated title and description
-   in the repository's working language. The editor shows a *View your submission on
-   GitHub* link; the hub lists it under your contributions.
+   checks run before sending (one target building, valid XML, only building data
+   changed, sources recorded, and the automated checks that need no pull request). A
+   check that finds something to put right stops the send; put it right and send again.
+6. The proposal is sent to this repository as an issue, with a generated title and
+   description in the repository's working language. The hub lists it under your
+   contributions.
 
-Within a few minutes the automated checks comment on the proposal: a change summary, a
-reviewability check, and a table of fourteen gates. Items marked as needing attention
-come with instructions; fix them in the editor and send again from the same building,
-and the checks rerun. When everything passes, the city's maintainers approve, and the change is merged. Your
-name in the history is your GitHub account, the same as in any pull request.
+The city's people look at the proposal; with the number of OKs the city asks, it is
+published as a pull request of the city, which GitHub merges by itself (the checks ran on
+the issue and are not run again). The proposal's issue is where you and the city talk. Once it is published
+you cannot change it: if something has to be put right, the city corrects it, or you send
+a new proposal. Your commit is taken in as it is, so your name in the history is your
+GitHub account.
 
 ## 7. Next time
 
@@ -133,9 +134,7 @@ as in [Quick start](#1-quick-start-one-command) and run the same one-line comman
 The hub's terminal window and its last setup screen show this command for the city.
 Setup is skipped, and the hub opens directly. The hub
 brings your copy of the city data up to date in the background and shows the state
-on its screen; if a proposal is still reported as behind the city (*base stale*), send
-it again from the same building after the sync has completed. On GitHub, the
-**Update branch** button on the pull request brings it up to date as well.
+on its screen; send a new proposal after the sync has completed.
 
 When a newer version of the tools is published, the hub shows a banner. *Get it now*
 downloads and verifies it; the new version is used from the next start. Nothing is
@@ -143,7 +142,7 @@ downloaded or restarted without your click.
 
 ## 8. Practice repositories
 
-The sample cities are practice environments. Proposals, comments, and review there
+The sample cities are practice environments. Proposals and comments there
 are real GitHub history. From time to time a maintainer returns the data to its
 baseline with a reset pull request; the history stays. A merged practice change does
 not have to be "right"; it has to follow the rules. Use them freely before working
@@ -175,29 +174,32 @@ on a real city.
 | Accounts and settings | `~/.citygml/auth/` (one file per connected GitHub account), `~/.citygml_attr_editor.json` |
 
 To remove everything, delete those items and revoke *4dcitygml hub* under
-*Settings → Applications → Authorized OAuth Apps* on GitHub. Your fork and any
-proposals you sent remain on GitHub; delete the fork from its settings page if you
-no longer want it.
+*Settings → Applications → Authorized OAuth Apps* on GitHub. The proposals you sent
+remain on GitHub. A fork that an earlier version of the tools made stays under your
+account until you delete it from its settings page.
 
 ## Advanced: Git, GitHub, and your own tools
 
 Everything the hub does is ordinary Git and GitHub, so you may skip the hub entirely.
 
-- **Clone and branch by hand.** `git clone` this repository (or your fork), edit the
-  CityGML with any editor, commit, and open a pull request. Every GitHub feature is
-  available to you: forks, branches, the web editor, Codespaces, the API, the CLI,
-  Actions on your fork.
-- **The rules live in the pull request, not in the tool.** The automated checks apply
-  the same fourteen gates to every proposal, however it was made. Before your first
-  manual proposal read the [PR operations guide](pr-operations.md) (one change = one
+- **Commit by hand.** `git clone` this repository, edit the CityGML with any editor
+  and commit. You cannot open a pull request here: pull requests are opened by the
+  city's people. A proposal is an issue that carries your own commit, written as the
+  [Exchange Contract](https://github.com/4dcitygml/tools/blob/main/docs/exchange-contract.md)
+  says in A12; the editing tools write it for you. To tell the city something in words,
+  open an issue without images.
+- **The rules are the same, however the commit was made.** The automated checks judge
+  it before sending, and again on its issue, where the city's checks judge it, with the
+  thirteen rows of the contract; the city's pull request for it carries one check, that its head
+  is the commit those checks passed. Before your first manual proposal read the [PR operations guide](pr-operations.md) (one change = one
   building, commit trailers, the reason section, byte-preserving edits), the
   [source recording rules](provenance-rules.md), and the machine-readable
   [PR Exchange Contract](https://github.com/4dcitygml/tools/blob/main/docs/exchange-contract.md),
   which states exactly what CI enforces and offers a local checker that runs the same
   code as CI.
-- **Build your own tool.** Any program that produces proposals satisfying the contract is
+- **Build your own tool.** Any program that sends proposals satisfying the contract is
   welcome, from a script to a full editor or a QGIS plugin. Use the practice repositories
   as your sandbox, and tell us about it in an issue on `4dcitygml/tools`.
 - **Where the hub's copy lives.** If you also use the hub, its working copy is the clone
   under `~/Documents/CityGML Data/`; the hub reads the connected city from the clone's
-  `origin` remote, so pointing that clone at another fork or branch works as expected.
+  `origin` remote.
