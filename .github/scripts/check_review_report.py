@@ -45,11 +45,12 @@ def made_for_a_proposal(repo, pr):
 
 
 def named(prs):
-    """The open PRs the triggering event names: one PR for a PR event, every open PR for a
-    push or a manual run. (After a report, the poster verifies its PR itself.)"""
+    """The open PRs the triggering event names: those at the head an analysis ran on
+    (workflow_run), every open PR for a push or a manual run. (After a report, the poster
+    verifies its PR itself.)"""
     event = gh.event() if os.environ.get("GITHUB_EVENT_PATH") else {}
-    if "pull_request" in event:
-        return [pr for pr in prs if pr["number"] == event["pull_request"]["number"]]
+    if "workflow_run" in event:
+        return [pr for pr in prs if pr["head"]["sha"] == event["workflow_run"]["head_sha"]]
     return prs
 
 

@@ -3,16 +3,18 @@
 #
 # The city's intake workflow (v3.0.0), as a city repository holds it: .github/workflows/intake.yml.
 #
-# Two things, on what anyone can write on the city's pages:
-#   - a pull request's conversation is locked to the city's people when it is opened, whoever
-#     opened it (GitHub's lock: people who may write still comment and review);
+# Two things, on what anyone can write on the city's pages (a pull request is met when its
+# analysis starts, which is when it is opened or changes):
+#   - a pull request's conversation is locked to the city's people, whoever opened it
+#     (GitHub's lock: people who may write still comment and review);
 #   - an issue's or a pull request's text, or a comment on either, that still shows image data
 #     is taken out of sight.
 # The scripts come from the tools at the commit the city's declaration pins (`tools`, Exchange
 # Contract A11), as the analysis takes them; no kit code is copied into the city.
 #
-# Security model: `pull_request_target`, `issues` and `issue_comment` run in the base's context
-# with a write token, also for a pull request from a fork. Nothing of a pull request's head is
+# Security model: `workflow_run`, `issues` and `issue_comment` run in the base's context with a
+# write token, also for a pull request from a fork (GitHub blocks `pull_request_target` in
+# public repositories by default, so it is not used). Nothing of a pull request's head is
 # checked out, read or run: the checkouts are the default branch's declaration (for the pin) and
 # the tools at that pin, neither keeps the token, and the event is read as data only.
 #
@@ -26,8 +28,9 @@ on:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  pull_request_target:
-    types: [opened, edited]
+  workflow_run:
+    workflows: ["PR Analysis (CityGML)"]
+    types: [requested]
 
 permissions: {}
 
@@ -38,6 +41,7 @@ env:
 
 jobs:
   intake:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: read         # the declaration, for the tools pin
@@ -80,15 +84,31 @@ jobs:
           persist-credentials: false
           sparse-checkout: kit
 
-      # The lock first: it closes the conversation before anything else is looked at.
-      - name: Lock the pull request's conversation
-        if: github.event_name == 'pull_request_target' && github.event.action == 'opened'
+      # The event names the analysis, not its pull request: the open one at that head is looked
+      # up, and the two scripts read it as they read a pull request's own event. The lock
+      # first: it closes the conversation before anything else is looked at; when it fails,
+      # the text is still guarded.
+      - name: Lock the pull request's conversation, take image data out of its text
+        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .citygml-ci/kit/workflow/pull_request_lock.py
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.sha == env.HEAD_SHA) | {pull_request: {number, body}} | tojson' > "$RUNNER_TEMP/pulls"
+          failed=0
+          while IFS= read -r event; do
+            printf '%s\n' "$event" > "$RUNNER_TEMP/pull.json"
+            for script in pull_request_lock issue_out_of_sight; do
+              GITHUB_EVENT_PATH="$RUNNER_TEMP/pull.json" \
+                python3 ".citygml-ci/kit/workflow/$script.py" < /dev/null || failed=1
+            done
+          done < "$RUNNER_TEMP/pulls"
+          exit "$failed"
 
       - name: Take image data out of sight
-        if: ${{ !cancelled() }}   # also when the lock failed: a pull request's text is still guarded
+        if: github.event_name != 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .citygml-ci/kit/workflow/issue_out_of_sight.py
