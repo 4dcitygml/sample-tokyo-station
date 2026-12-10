@@ -125,8 +125,9 @@ room (65,535 characters) is not enough; the full texts stay in the analysis run'
 (kept for three days). CI writes no comment on a pull request: the conversation is locked
 and the bot cannot write there. `ci-report` is judged in one place
 (`check_review_report.verify`): the poster calls it right after it published a report,
-and `review-report.yml` on every PR update, push to `main` and manual run. Its title
-says the verdict in the city's language and its summary ends with the reason:
+and `review-report.yml` after the analysis of a proposal's pull request, on a push to
+`main` and by hand. Its title says the verdict in the city's language and its summary ends
+with the reason:
 `current` (the report is the current one; the check is green when its state is pass,
 red for fix or system), `report-pending` (no report for the latest analysis yet),
 `report-stale` (the PR changed after the report), `workflow-change` (a `.github/`
@@ -333,8 +334,7 @@ the content:
 ```
 
 This is GitHub's own model, not a local rule: `workflow_run` workflows run only
-from the default branch and `pull_request_target` runs in the base repository's
-default-branch context ([events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)),
+from the default branch ([events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)),
 the two-workflow split with artifacts treated as untrusted input is the pattern
 GitHub Security Lab recommends for pull requests from forks
 ([preventing pwn requests](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/)),
@@ -515,8 +515,9 @@ proposer proposes again; a run that could not finish judging closes nothing. A t
 that fails for a moment is tried again inside the step, at most three times; when the tries
 are used up the run says so and the proposal waits.
 
-When a pull request is opened, whoever opened it, `intake.yml` locks its conversation to the
-city's people: the pull request is the city's fair copy and nothing is written in it. A
+When a pull request is opened or changes, whoever opened it, `intake.yml` locks its
+conversation to the city's people, as soon as its analysis starts: the pull request is the
+city's fair copy and nothing is written in it. A
 proposer cannot change a published proposal, for its branch is the city's, and neither can
 the city's people on that branch: a commit added to it is no longer the commit the run
 judged, and the pull request's check turns red. A proposal that needs a change is proposed

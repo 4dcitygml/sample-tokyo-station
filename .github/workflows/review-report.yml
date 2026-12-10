@@ -8,8 +8,12 @@
 # (scripts/proposal_copy.py, which uses the tools' kit fetched below).
 name: Verify CI review report
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited, labeled, unlabeled]
+  # GitHub blocks `pull_request_target` in public repositories by default; `workflow_run` runs
+  # from the default branch too. The analysis starts on every change of a pull request, and ends (its
+  # job skipped) for a proposal's as well.
+  workflow_run:
+    workflows: ["PR Analysis (CityGML)"]
+    types: [completed]
   push:
     branches: [main]
   workflow_dispatch:
@@ -23,18 +27,19 @@ env:
   # As in pr-analysis.yml: the tools are read at the commit the declaration pins.
   CITYGML_TOOLS_REPO: ${{ vars.CITYGML_TOOLS_REPO || '4dcitygml/tools' }}
 concurrency:
-  # One queue per PR (a PR event); push and manual runs, which evaluate every open PR, share
-  # one queue. A single repository-wide queue would let a third event cancel another PR's
-  # pending evaluation. After a report, the poster verifies its PR itself.
-  group: ci-review-report-${{ github.event.pull_request.number || 'all-open-prs' }}
+  # One queue per PR head (a proposal's pull request); push and manual runs, which evaluate
+  # every open PR, share one queue. A single repository-wide queue would let a third event
+  # cancel another PR's pending evaluation.
+  group: ci-review-report-${{ github.event.workflow_run.head_sha || 'all-open-prs' }}
   cancel-in-progress: false
 jobs:
   verify:
     # CI switch: the repository variable CITYGML_CI set to `off` skips automatic runs
     # (city-template docs/operator-handbook.md 6.8); a manual dispatch still runs.
-    # A label outside the A9 labels (operator_explanation.LABELS) is not part of the report
-    # context, so an evaluation on its event finds the report as valid as it was.
-    if: vars.CITYGML_CI != 'off' || github.event_name == 'workflow_dispatch'
+    # After an analysis only a proposal's pull request (a branch `intake/...` of this
+    # repository) is evaluated here: it has no report, and the poster (pr-comment.yml)
+    # verifies every other one itself.
+    if: ${{ github.event_name == 'workflow_dispatch' || (vars.CITYGML_CI != 'off' && (github.event_name == 'push' || (github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'intake/')))) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
